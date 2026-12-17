@@ -1,0 +1,6 @@
+{
+  "name": "ShopOn",
+  "description": "Watch on ShopOn — live shopping auctions, instant marketplace discovery, creator selling studio, cart, and wallet for mobile and web.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

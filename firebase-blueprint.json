@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account containing PII, shipping defaults, and ShopOn wallet balance.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "walletBalance": { "type": "number" },
+        "shippingName": { "type": "string", "maxLength": 100 },
+        "shippingAddress": { "type": "string", "maxLength": 240 },
+        "shippingPhone": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "handle", "walletBalance", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public non-PII seller and buyer profile displayed on live streams and listings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "bio": { "type": "string", "maxLength": 240 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "handle", "isPublic", "createdAt", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "An item saved inside a signed-in user's shopping cart.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Trading Cards", "Sneakers", "Electronics", "Fashion", "Watches", "Collectibles"] },
+        "sellerHandle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "price": { "type": "number" },
+        "quantity": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "listingId", "title", "category", "sellerHandle", "imageUrl", "price", "quantity", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable record of ShopOn wallet deposits, purchases, and auction settlements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["deposit", "purchase", "sale", "bid_win"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "description", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification for order confirmations, live bids, and wallet updates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "kind": { "type": "string", "enum": ["order", "bid", "live", "wallet"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "kind", "read", "createdAt", "updatedAt"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Marketplace product available for immediate purchase or pinning inside live shows.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerHandle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["Trading Cards", "Sneakers", "Electronics", "Fashion", "Watches", "Collectibles"] },
+        "condition": { "type": "string", "enum": ["Mint", "New", "Pre-Owned"] },
+        "price": { "type": "number" },
+        "stock": { "type": "integer" },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["active", "sold", "archived"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "sellerHandle", "title", "category", "condition", "price", "stock", "imageUrl", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Live shopping broadcast with real-time auction state and host metadata.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostHandle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Trading Cards", "Sneakers", "Electronics", "Fashion", "Watches", "Collectibles"] },
+        "lotTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "coverImage": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "startingBid": { "type": "number" },
+        "currentBid": { "type": "number" },
+        "bidCount": { "type": "integer" },
+        "highestBidderId": { "type": "string", "maxLength": 128 },
+        "highestBidderHandle": { "type": "string", "maxLength": 32 },
+        "viewerCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["live", "ended"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostHandle", "title", "category", "lotTitle", "coverImage", "startingBid", "currentBid", "bidCount", "viewerCount", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "StreamBid": {
+      "title": "StreamBid",
+      "description": "Immutable live auction bid submitted inside a live shopping stream.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bidderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bidderHandle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "amount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "bidderId", "bidderHandle", "amount", "createdAt"]
+    },
+    "StreamMessage": {
+      "title": "StreamMessage",
+      "description": "Live chat message inside a live shopping room.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderHandle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_]+$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "kind": { "type": "string", "enum": ["chat", "bid", "system"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "senderId", "senderHandle", "text", "kind", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Completed marketplace checkout or live auction win order.",
+      "type": "object",
+      "properties": {
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "shippingAddress": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "shippingPhone": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "paymentMethod": { "type": "string", "enum": ["wallet", "card", "cod"] },
+        "totalAmount": { "type": "number" },
+        "itemCount": { "type": "integer" },
+        "summaryTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "primaryImageUrl": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["confirmed", "shipped", "delivered", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerId", "buyerName", "shippingAddress", "shippingPhone", "paymentMethod", "totalAmount", "itemCount", "summaryTitle", "primaryImageUrl", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user profile, shipping PII, and wallet balance strictly scoped to the owner."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII seller and buyer handles."
+    },
+    "/users/{userId}/cart/{itemId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Owner-scoped persistent shopping cart line items."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Owner-scoped immutable ShopOn wallet transaction ledger."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Owner-scoped in-app notifications."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Public marketplace items listed by sellers."
+    },
+    "/streams/{streamId}": {
+      "schema": { "$ref": "#/entities/LiveStream" },
+      "description": "Live shopping shows and active auction state."
+    },
+    "/streams/{streamId}/bids/{bidId}": {
+      "schema": { "$ref": "#/entities/StreamBid" },
+      "description": "Immutable live auction bids under a live stream."
+    },
+    "/streams/{streamId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/StreamMessage" },
+      "description": "Live chat messages under a live stream."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Buyer-scoped marketplace and live auction orders."
+    }
+  }
+}

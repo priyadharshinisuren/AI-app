@@ -1,0 +1,434 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandle(h) {
+      return h is string && h.size() >= 2 && h.size() <= 32 && h.matches('^[a-zA-Z0-9_]+$');
+    }
+
+    function isValidCategory(c) {
+      return c is string && c in ['Trading Cards', 'Sneakers', 'Electronics', 'Fashion', 'Watches', 'Collectibles'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'handle', 'walletBalance', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'handle', 'walletBalance', 'shippingName', 'shippingAddress', 'shippingPhone', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isValidHandle(data.handle)
+        && data.walletBalance is number && data.walletBalance >= 0 && data.walletBalance <= 1000000
+        && (!('shippingName' in data) || (data.shippingName is string && data.shippingName.size() <= 100))
+        && (!('shippingAddress' in data) || (data.shippingAddress is string && data.shippingAddress.size() <= 240))
+        && (!('shippingPhone' in data) || (data.shippingPhone is string && data.shippingPhone.size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'handle', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'handle', 'bio', 'isPublic', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isValidHandle(data.handle)
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 240))
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCartItem(data) {
+      return data.keys().hasAll(['userId', 'listingId', 'title', 'category', 'sellerHandle', 'imageUrl', 'price', 'quantity', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'listingId', 'title', 'category', 'sellerHandle', 'imageUrl', 'price', 'quantity', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.listingId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && isValidCategory(data.category)
+        && isValidHandle(data.sellerHandle)
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 400
+        && data.price is number && data.price >= 0.5 && data.price <= 100000
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 99
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWalletTransaction(data) {
+      return data.keys().hasAll(['userId', 'type', 'amount', 'description', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'type', 'amount', 'description', 'referenceId', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.type is string && data.type in ['deposit', 'purchase', 'sale', 'bid_win']
+        && data.amount is number && data.amount > -1000000 && data.amount <= 1000000
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 160
+        && (!('referenceId' in data) || (data.referenceId is string && data.referenceId.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'body', 'kind', 'read', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'body', 'kind', 'read', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 280
+        && data.kind is string && data.kind in ['order', 'bid', 'live', 'wallet']
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll(['sellerId', 'sellerHandle', 'title', 'category', 'condition', 'price', 'stock', 'imageUrl', 'status', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sellerId', 'sellerHandle', 'title', 'description', 'category', 'condition', 'price', 'stock', 'imageUrl', 'status', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.sellerId)
+        && isValidHandle(data.sellerHandle)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && isValidCategory(data.category)
+        && data.condition is string && data.condition in ['Mint', 'New', 'Pre-Owned']
+        && data.price is number && data.price >= 1 && data.price <= 100000
+        && data.stock is int && data.stock >= 0 && data.stock <= 1000
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 400
+        && data.status is string && data.status in ['active', 'sold', 'archived']
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStream(data) {
+      return data.keys().hasAll(['hostId', 'hostHandle', 'title', 'category', 'lotTitle', 'coverImage', 'startingBid', 'currentBid', 'bidCount', 'viewerCount', 'status', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['hostId', 'hostHandle', 'title', 'category', 'lotTitle', 'coverImage', 'startingBid', 'currentBid', 'bidCount', 'highestBidderId', 'highestBidderHandle', 'viewerCount', 'status', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.hostId)
+        && isValidHandle(data.hostHandle)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && isValidCategory(data.category)
+        && data.lotTitle is string && data.lotTitle.size() >= 2 && data.lotTitle.size() <= 120
+        && data.coverImage is string && data.coverImage.size() >= 1 && data.coverImage.size() <= 400
+        && data.startingBid is number && data.startingBid >= 1 && data.startingBid <= 100000
+        && data.currentBid is number && data.currentBid >= 1 && data.currentBid <= 1000000
+        && data.bidCount is int && data.bidCount >= 0 && data.bidCount <= 100000
+        && (!('highestBidderId' in data) || (data.highestBidderId is string && data.highestBidderId.size() <= 128))
+        && (!('highestBidderHandle' in data) || (data.highestBidderHandle is string && data.highestBidderHandle.size() <= 32))
+        && data.viewerCount is int && data.viewerCount >= 0 && data.viewerCount <= 1000000
+        && data.status is string && data.status in ['live', 'ended']
+        && data.visibility is string && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBid(data) {
+      return data.keys().hasAll(['streamId', 'bidderId', 'bidderHandle', 'amount', 'createdAt'])
+        && data.keys().hasOnly(['streamId', 'bidderId', 'bidderHandle', 'amount', 'createdAt'])
+        && isValidId(data.streamId)
+        && isValidId(data.bidderId)
+        && data.bidderId == request.auth.uid
+        && isValidHandle(data.bidderHandle)
+        && data.amount is number && data.amount >= 1 && data.amount <= 1000000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['streamId', 'senderId', 'senderHandle', 'text', 'kind', 'createdAt'])
+        && data.keys().hasOnly(['streamId', 'senderId', 'senderHandle', 'text', 'kind', 'createdAt'])
+        && isValidId(data.streamId)
+        && isValidId(data.senderId)
+        && data.senderId == request.auth.uid
+        && isValidHandle(data.senderHandle)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 280
+        && data.kind is string && data.kind in ['chat', 'bid', 'system']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['buyerId', 'buyerName', 'shippingAddress', 'shippingPhone', 'paymentMethod', 'totalAmount', 'itemCount', 'summaryTitle', 'primaryImageUrl', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['buyerId', 'buyerName', 'shippingAddress', 'shippingPhone', 'paymentMethod', 'totalAmount', 'itemCount', 'summaryTitle', 'primaryImageUrl', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.buyerId)
+        && data.buyerId == request.auth.uid
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 100
+        && data.shippingAddress is string && data.shippingAddress.size() >= 4 && data.shippingAddress.size() <= 240
+        && data.shippingPhone is string && data.shippingPhone.size() >= 4 && data.shippingPhone.size() <= 32
+        && data.paymentMethod is string && data.paymentMethod in ['wallet', 'card', 'cod']
+        && data.totalAmount is number && data.totalAmount >= 0.5 && data.totalAmount <= 1000000
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100
+        && data.summaryTitle is string && data.summaryTitle.size() >= 1 && data.summaryTitle.size() <= 140
+        && data.primaryImageUrl is string && data.primaryImageUrl.size() >= 1 && data.primaryImageUrl.size() <= 400
+        && data.status is string && data.status in ['confirmed', 'shipped', 'delivered', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Private Users & Owner-Scoped Subcollections (PII Isolated) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile & Shipping Defaults
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'shippingName', 'shippingAddress', 'shippingPhone', 'updatedAt'])
+          ||
+          // Action: Update Wallet Balance
+          incoming().diff(existing()).affectedKeys().hasOnly(['walletBalance', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /cart/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidCartItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidCartItem(incoming())
+          && incoming().userId == existing().userId
+          && incoming().listingId == existing().listingId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(txId)
+          && isOwner(userId)
+          && isValidWalletTransaction(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /notifications/{notifId} {
+        allow get: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notifId)
+          && isOwner(userId);
+      }
+    }
+
+    // --- Public Profiles (Non-PII) ---
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Marketplace Listings ---
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (existing().visibility == 'public' || (isSignedIn() && existing().sellerId == request.auth.uid));
+      allow list: if existing().visibility == 'public' || (isSignedIn() && existing().sellerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().sellerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && existing().status != 'archived'
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Seller updates listing details or status
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'price', 'stock', 'status', 'condition', 'updatedAt']))
+          ||
+          // Action: Buyer decrements stock on purchase
+          (existing().status == 'active' && existing().stock > 0 && incoming().stock == existing().stock - 1 && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && existing().sellerId == request.auth.uid;
+    }
+
+    // --- Live Shopping Streams & Subcollections ---
+    match /streams/{streamId} {
+      allow get: if isValidId(streamId) && (existing().visibility == 'public' || (isSignedIn() && existing().hostId == request.auth.uid));
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(streamId)
+        && isValidStream(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'live'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(streamId)
+        && isValidStream(incoming())
+        && existing().status != 'ended'
+        && incoming().hostId == existing().hostId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Host manages stream, advances lot, or ends broadcast
+          (existing().hostId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lotTitle', 'startingBid', 'currentBid', 'bidCount', 'highestBidderId', 'highestBidderHandle', 'status', 'updatedAt']))
+          ||
+          // Action: Verified bidder places a strictly higher bid
+          (existing().status == 'live'
+            && incoming().highestBidderId == request.auth.uid
+            && incoming().currentBid > existing().currentBid
+            && incoming().bidCount == existing().bidCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['currentBid', 'bidCount', 'highestBidderId', 'highestBidderHandle', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(streamId)
+        && existing().hostId == request.auth.uid;
+
+      match /bids/{bidId} {
+        allow get: if isValidId(streamId) && isValidId(bidId)
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.visibility == 'public';
+        allow list: if isValidId(streamId)
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.visibility == 'public';
+        allow create: if isVerifiedUser()
+          && isValidId(streamId)
+          && isValidId(bidId)
+          && isValidBid(incoming())
+          && incoming().streamId == streamId
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.status == 'live';
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(streamId) && isValidId(messageId)
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.visibility == 'public';
+        allow list: if isValidId(streamId)
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.visibility == 'public';
+        allow create: if isVerifiedUser()
+          && isValidId(streamId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && incoming().streamId == streamId
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/streams/$(streamId)).data.status == 'live';
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(streamId)
+          && isValidId(messageId)
+          && existing().senderId == request.auth.uid;
+      }
+    }
+
+    // --- Buyer Orders ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && existing().buyerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().buyerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && existing().buyerId == request.auth.uid
+        && existing().status != 'delivered'
+        && existing().status != 'cancelled'
+        && incoming().buyerId == existing().buyerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status == 'cancelled'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

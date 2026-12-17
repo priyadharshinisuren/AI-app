@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-shopon-pink: #FF007A;
+  --color-shopon-coral: #FF3366;
+  --color-shopon-ink: #11111F;
+  --color-shopon-surface: #FFFFFF;
+  --color-shopon-canvas: #F8F9FB;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-shopon-ink);
+    background-color: var(--color-shopon-canvas);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.shopon-gradient {
+  background: linear-gradient(90deg, #FF3B6B 0%, #FF007A 100%);
+}
+
+.shopon-gradient:hover {
+  background: linear-gradient(90deg, #F22E60 0%, #E6006E 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
